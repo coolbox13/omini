@@ -219,6 +219,10 @@ tested with fixtures). The rules that are easy to break:
   is an end device that forwards no one's traffic (no switch, router,
   firewall, access point or server role, and no client list: a printer read
   over SNMP). A server keeps what is seen only on its port (its VMs).
+- **A segment with one switch is that switch.** When exactly one of an
+  unmanaged segment's devices has the type switch (the classifier's or the
+  user's), it takes the segment's place on the port, as an unmanaged device,
+  and the others hang below it. No switch, or several, keeps the segment.
 - **Port-channels** are uplinks when a member is; a **site-to-site VPN** gets
   a dashed link between the two routers, each site keeping its own internet.
 
