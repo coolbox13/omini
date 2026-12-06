@@ -29,6 +29,8 @@ import type {
   ChannelResult,
   ChangeSettings,
   MapSettings,
+  AlertThresholds,
+  AlertThresholdSettings,
   ConfigChange,
   DnsName,
   HostActions,
@@ -230,6 +232,9 @@ export const api = {
   mapSettings: () => request<MapSettings>('GET', '/api/map-settings'),
   setMapSettings: (input: Partial<MapSettings>) =>
     request<MapSettings>('PUT', '/api/map-settings', input),
+  alertThresholds: () => request<AlertThresholdSettings>('GET', '/api/alert-thresholds'),
+  setAlertThresholds: (input: Partial<AlertThresholds>) =>
+    request<AlertThresholdSettings>('PUT', '/api/alert-thresholds', input),
   /** What the device's panel can do: wake it, pause its internet. */
   hostActions: (nodeId: string) =>
     request<HostActions>('GET', `/api/nodes/${encodeURIComponent(nodeId)}/actions`),
