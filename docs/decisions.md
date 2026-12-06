@@ -223,6 +223,9 @@ tested with fixtures). The rules that are easy to break:
   unmanaged segment's devices has the type switch (the classifier's or the
   user's), it takes the segment's place on the port, as an unmanaged device,
   and the others hang below it. No switch, or several, keeps the segment.
+- **LLDP beats CDP and MNDP on a port.** Bridges forward CDP and MNDP, so a
+  port sees every switch and access point behind the next one; LLDP is never
+  forwarded. On a port that has an LLDP neighbor, the others are not links.
 - **Port-channels** are uplinks when a member is; a **site-to-site VPN** gets
   a dashed link between the two routers, each site keeping its own internet.
 
