@@ -587,6 +587,8 @@ export interface Rate {
   /** Errors counted during the same interval. */
   rx_errors?: number
   tx_errors?: number
+  /** Length of that interval, in seconds. */
+  interval_s?: number
 }
 
 export type Severity = 'critical' | 'warning' | 'info'
@@ -911,6 +913,32 @@ export interface MapSettings {
   forget_after_days: number
   /** Only clients with a randomized (private) MAC are forgotten. */
   forget_random_only: boolean
+}
+
+/**
+ * Thresholds of the alert rules the user may set (Settings → Alert
+ * thresholds). Errors are per minute, receive and transmit together; 0 is
+ * never.
+ */
+export interface AlertThresholds {
+  wired_errors_per_min: number
+  wifi_errors_per_min: number
+  /** A Wi-Fi client below this signal is weak (-95 to -50). */
+  weak_signal_dbm: number
+  disk_warn_pct: number
+  disk_crit_pct: number
+  cpu_warn_pct: number
+  cpu_crit_pct: number
+  cpu_temp_warn_c: number
+  cpu_temp_crit_c: number
+  /** A link between network devices below this speed is slow (100, 1000, 2500 or 10000). */
+  slow_uplink_mbps: number
+}
+
+/** The thresholds in use and their defaults. */
+export interface AlertThresholdSettings {
+  values: AlertThresholds
+  defaults: AlertThresholds
 }
 
 /** A device's local DNS name, as its panel shows it. */
