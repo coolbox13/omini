@@ -447,6 +447,11 @@ Rules of the data model:
   integration), then by MAC, address and name. Names repeat (every Docker
   host has a network called `bridge`); keys do not.
 
+  Without a `remote_port`, a `remote_ip` that is one interface's address on
+  the other device (not its main address) puts the link on that interface:
+  a remote host naming a router's end of a tunnel (`10.99.0.2`, on
+  `wg-vps1`) hangs under that tunnel's interface.
+
 The full schema, with every field and its description, is
 `schema/omini.schema.json` in the Omini repository.
 

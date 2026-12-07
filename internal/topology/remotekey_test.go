@@ -134,7 +134,7 @@ func TestDeviceReachedOnLoopbackIsOminisMachine(t *testing.T) {
 		{IntegrationID: 8, Online: true, Devices: []model.Device{host, net}},
 	}
 	// Omini's machine: a Docker bridge address first, the LAN one after.
-	topo := BuildWith(sources, Options{Self: []string{"172.17.0.1", "192.168.1.100"}})
+	topo := BuildWith(sources, Options{Self: []string{"172.17.0.1", "192.168.1.100"}, SelfName: "Server1.lan"})
 	var hostNode *Node
 	for i, n := range topo.Nodes {
 		if n.MAC == mac {
@@ -159,10 +159,109 @@ func TestDeviceReachedOnLoopbackIsOminisMachine(t *testing.T) {
 	}
 	// Omini not on the network it scans (its own container network): no
 	// address of its machine is seen, the host keeps its loopback address.
-	topo = BuildWith(sources, Options{Self: []string{"172.18.0.5"}})
+	topo = BuildWith(sources, Options{Self: []string{"172.18.0.5"}, SelfName: "server1"})
 	for _, n := range topo.Nodes {
 		if n.ID == "dev:8:docker:127.0.0.1" && n.IP != "127.0.0.1" {
 			t.Fatalf("no address of Omini's machine seen, yet it took %s", n.IP)
+		}
+	}
+}
+
+// A device at a loopback address that is not named like Omini's machine (a
+// tunnel or a shim on 127.0.0.1 to another machine) is not that machine: it
+// keeps its own node, and two of them are not one machine either.
+func TestLoopbackDeviceNamedOtherwiseStaysApart(t *testing.T) {
+	const mac = "aa:bb:cc:00:01:00"
+	router := model.Device{
+		Key: "aa:bb:cc:00:00:01", Name: "gw", Role: model.Ptr(model.DeviceRoleRouter), Host: model.Ptr("192.168.1.1"),
+		Arp: []model.ArpEntry{{IP: "192.168.1.100", MAC: mac, Interface: model.Ptr("lan")}},
+	}
+	sources := []Source{
+		{IntegrationID: 1, Online: true, Devices: []model.Device{router}},
+		{IntegrationID: 8, Online: true, Devices: []model.Device{{Key: "docker:127.0.0.1", Name: "vps1", Host: model.Ptr("127.0.0.1")}}},
+		{IntegrationID: 9, Online: true, Devices: []model.Device{{Key: "docker:127.0.0.1", Name: "vps2", Host: model.Ptr("127.0.0.1")}}},
+	}
+	for _, name := range []string{"server1", ""} { // another name, or none known
+		topo := BuildWith(sources, Options{Self: []string{"192.168.1.100"}, SelfName: name})
+		for _, id := range []string{"dev:8:docker:127.0.0.1", "dev:9:docker:127.0.0.1"} {
+			n := nodeByID(topo, id)
+			if n == nil {
+				t.Fatalf("self %q: %s merged away", name, id)
+			}
+			if n.IP != "127.0.0.1" || n.MAC != "" {
+				t.Fatalf("self %q: %s took Omini's machine: %+v", name, id, n)
+			}
+		}
+	}
+}
+
+func nodeByID(topo Topology, id string) *Node {
+	for i := range topo.Nodes {
+		if topo.Nodes[i].ID == id {
+			return &topo.Nodes[i]
+		}
+	}
+	return nil
+}
+
+// A host on another site (a VPS) names the address of the router's end of the
+// tunnel it is reached through: it hangs under that router, on the tunnel's
+// interface, and its own address merges with nothing on the LAN.
+func TestReachedThroughATunnelInterface(t *testing.T) {
+	router := model.Device{
+		Key: "aa:bb:cc:00:00:01", Name: "gw", Role: model.Ptr(model.DeviceRoleRouter), Host: model.Ptr("192.168.1.1"),
+		IPs: []string{"10.99.0.2", "192.168.1.1"},
+		Interfaces: []model.Interface{
+			{Name: "bridge", IPs: []string{"192.168.1.1/24"}},
+			{Name: "wg-vps1", IPs: []string{"10.99.0.2/24"}},
+		},
+		Arp: []model.ArpEntry{{IP: "192.168.1.50", MAC: "aa:bb:cc:00:01:50", Interface: model.Ptr("bridge")}},
+	}
+	vps := model.Device{
+		Key: "docker:10.99.0.1", Name: "vps1", Host: model.Ptr("10.99.0.1"), IPs: []string{"10.99.0.1"},
+		Neighbors: []model.Neighbor{{
+			LocalPort: "tunnel", Protocol: model.Ptr(model.NeighborProtocolOther), RemoteIP: model.Ptr("10.99.0.2"),
+		}},
+	}
+	net := model.Device{
+		Key: "docker:10.99.0.1:net:bridge", Name: "bridge",
+		Neighbors:      []model.Neighbor{linkTo("docker0", "vps1", "docker:10.99.0.1")},
+		VirtualNetwork: &model.VirtualNetwork{Driver: model.Ptr("bridge"), Subnets: []string{"172.17.0.0/16"}},
+	}
+	lan := model.Device{Key: "docker:192.168.1.50", Name: "server1", Host: model.Ptr("192.168.1.50")}
+	lanNet := model.Device{
+		Key: "docker:192.168.1.50:net:bridge", Name: "bridge",
+		Neighbors:      []model.Neighbor{linkTo("docker0", "server1", "docker:192.168.1.50")},
+		VirtualNetwork: &model.VirtualNetwork{Driver: model.Ptr("bridge"), Subnets: []string{"172.17.0.0/16"}},
+	}
+	topo := Build([]Source{
+		{IntegrationID: 1, Online: true, Devices: []model.Device{router}},
+		{IntegrationID: 8, Online: true, Devices: []model.Device{vps, net}},
+		{IntegrationID: 9, Online: true, Devices: []model.Device{lan, lanNet}},
+	})
+	const gw, host = "dev:aa:bb:cc:00:00:01", "dev:8:docker:10.99.0.1"
+	if n := nodeByID(topo, host); n == nil || n.IP != "10.99.0.1" || n.MAC != "" {
+		t.Fatalf("the VPS is a node of its own at its address: %+v", n)
+	}
+	var tunnel *Edge
+	for i, e := range topo.Edges {
+		if (e.Source == gw && e.Target == host) || (e.Source == host && e.Target == gw) {
+			tunnel = &topo.Edges[i]
+		}
+	}
+	if tunnel == nil {
+		t.Fatalf("the VPS is not linked to the router: %+v", topo.Edges)
+	}
+	if tunnel.Source != gw {
+		t.Fatalf("the VPS hangs below the router: %+v", tunnel)
+	}
+	if gwPort, hostPort := tunnel.SourcePort, tunnel.TargetPort; gwPort != "wg-vps1" || hostPort != "tunnel" {
+		t.Fatalf("the VPS hangs on the router's tunnel interface: router port %q, host port %q", gwPort, hostPort)
+	}
+	// Each host keeps its own bridge network, though both use 172.17.0.0/16.
+	for _, id := range []string{"dev:8:docker:10.99.0.1:net:bridge", "dev:9:docker:192.168.1.50:net:bridge"} {
+		if nodeByID(topo, id) == nil {
+			t.Fatalf("network %s merged away", id)
 		}
 	}
 }

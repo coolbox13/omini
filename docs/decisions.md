@@ -199,9 +199,13 @@ tested with fixtures). The rules that are easy to break:
   proxy on `127.0.0.1`) reports it at `127.0.0.1`. The topology gives it the
   one of Omini's own addresses the network sees (a lease, a scan, ARP), so it
   merges with that machine's node by the usual MAC adoption: the Docker host
-  is the server it runs on, its networks below it. When no address of
-  Omini's machine is seen (Omini in a container with a network of its own),
-  it keeps `127.0.0.1` and stands apart. A Docker host given by name is
+  is the server it runs on, its networks below it. Only a device named like
+  Omini's machine (its host name, short and case-insensitive: a Docker host's
+  name is its host name) is that machine (2026-12-07): a tunnel or a shim on
+  `127.0.0.1` to another machine stays a node of its own, and a loopback
+  address merges no two devices. When no address of Omini's machine is seen
+  (Omini in a container with a network of its own, or one given another host
+  name), it keeps `127.0.0.1` and stands apart. A Docker host given by name is
   reported at the address its name resolves to; a remote one is matched by
   address like any device, and one on a network Omini does not scan is a
   node of its own, its networks still below it. Their addresses on those networks are private to
@@ -214,6 +218,13 @@ tested with fixtures). The rules that are easy to break:
   is in. Open: one Docker host read by two integrations (its Engine API and
   Portainer) merges by address, but its networks and containers, which have
   no address, show twice.
+- **A link to a tunnel's end lands on its interface** (2026-12-07): a
+  declared link (`protocol: other`) without a `remote_port` whose
+  `remote_ip` is the address of one interface of the device it names (not
+  its main address) is on that interface. A Docker host on a VPS names the
+  home router's end of the WireGuard tunnel it is reached through
+  (`10.99.0.2` on `wg-vps1`) and hangs under that interface; its own
+  address is the tunnel's, which nothing on the LAN shares.
 - **Every report of a machine shows** (decided 2026-10-19): a machine two
   integrations report (a NAS VM: Proxmox sees the VM, TrueNAS its system) is
   one node whose panel and alerts see both: the device's own report first (not
