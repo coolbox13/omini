@@ -1,5 +1,6 @@
 # Build output
 /bin/
+/omini
 /dist/
 web/dist/*
 !web/dist/.gitkeep
