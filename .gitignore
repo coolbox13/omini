@@ -34,3 +34,8 @@ internal/geoip/data/*.mmdb.gz
 
 # Local credentials (never commit)
 .env
+
+# Private working notes and diagnostics files (never in the public repo)
+/next.md
+/next-archive-*.md
+/omini-diagnostics-*.json
