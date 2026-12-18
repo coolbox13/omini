@@ -707,7 +707,9 @@ func TestRoundAskedByTheUserSkipsCaches(t *testing.T) {
 	e.coll.Refresh()
 	got := seen(3)
 	cancel()
-	<-done
+	if err := <-done; err != nil {
+		t.Fatalf("run: %v", err)
+	}
 	if got[0] || !got[1] || got[2] {
 		t.Fatalf("forced per round: %v (want the user's round only)", got)
 	}
